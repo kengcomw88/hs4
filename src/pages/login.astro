@@ -1,0 +1,173 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getVerifiedSession } from '../lib/auth';
+import { getInstitutionSettings } from '../lib/settings';
+import { withBase } from '../lib/url';
+
+const user = await getVerifiedSession(Astro.cookies);
+if (user) {
+  return Astro.redirect(withBase('/'));
+}
+
+const buddhistYear = new Date().getFullYear() + 543;
+const settings = await getInstitutionSettings();
+---
+
+<BaseLayout title={`เข้าสู่ระบบเจ้าหน้าที่ | ${settings.system_short_title}`} hideChrome={true}>
+  <div class="min-h-screen flex flex-col bg-[#f4f6f5]">
+    <!-- Top Official Ministry Bar -->
+    <div class="bg-[#0a3622] text-emerald-50 border-b-2 border-[#b68d40] py-2.5 px-4">
+      <div class="max-w-5xl mx-auto flex items-center justify-between text-xs">
+        <span class="font-medium">
+          <i class="fa-solid fa-landmark text-[#d4b06a] mr-1.5"></i>
+          กระทรวงสาธารณสุข &bull; {settings.hospital_name} {settings.hospital_location}
+        </span>
+        <a href={withBase('/')} class="text-emerald-100 hover:text-white hover:underline font-semibold">
+          <i class="fa-solid fa-arrow-left mr-1"></i>กลับหน้าหลัก
+        </a>
+      </div>
+    </div>
+
+    <main class="flex-1 flex items-center justify-center p-4 sm:p-8">
+      <div class="w-full max-w-md bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="h-1.5 bg-[#0f5132]"></div>
+
+        <!-- Institutional Header -->
+        <div class="px-8 pt-8 pb-6 text-center border-b border-slate-100 bg-[#f8faf9]">
+          <div class="inline-flex items-center justify-center gap-4 mb-4">
+            <img src={withBase('/images/kch_logo.png')} alt={settings.hospital_name} class="h-16 w-auto" />
+            <div class="h-10 w-px bg-slate-200"></div>
+            <img src={withBase('/images/HS4.png')} alt="มาตรฐาน HS4" class="h-16 w-auto" />
+          </div>
+          <h1 class="text-xl font-extrabold text-slate-900">เข้าสู่ระบบเจ้าหน้าที่</h1>
+          <p class="text-xs text-slate-500 mt-1">
+            {settings.system_title}
+          </p>
+        </div>
+
+        <!-- Login Form -->
+        <div class="p-8">
+          <div
+            id="login-error"
+            class="hidden bg-red-50 border border-red-200 border-l-4 border-l-red-600 text-red-800 px-4 py-3 mb-5 rounded-md text-sm"
+            role="alert"
+          >
+            <div class="flex items-center gap-2 font-semibold">
+              <i class="fa-solid fa-circle-exclamation text-red-600"></i>
+              <span id="login-error-text"></span>
+            </div>
+          </div>
+
+          <form id="login-form" class="space-y-5">
+            <div>
+              <label for="username" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                ชื่อผู้ใช้งาน
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none">
+                  <i class="fa-solid fa-user text-xs"></i>
+                </span>
+                <input
+                  type="text"
+                  id="username"
+                  name="username"
+                  required
+                  autocomplete="username"
+                  placeholder="กรอกชื่อผู้ใช้งาน"
+                  class="block w-full pl-10 pr-3.5 py-2.5 border border-slate-300 rounded-md bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15 text-sm"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label for="password" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                รหัสผ่าน
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none">
+                  <i class="fa-solid fa-lock text-xs"></i>
+                </span>
+                <input
+                  type="password"
+                  id="password"
+                  name="password"
+                  required
+                  autocomplete="current-password"
+                  placeholder="กรอกรหัสผ่าน"
+                  class="block w-full pl-10 pr-3.5 py-2.5 border border-slate-300 rounded-md bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15 text-sm"
+                />
+              </div>
+            </div>
+
+            <button
+              id="btn-submit"
+              type="submit"
+              class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-md text-sm font-bold text-white bg-[#0f5132] hover:bg-[#0a3622] transition-colors cursor-pointer"
+            >
+              <i class="fa-solid fa-right-to-bracket text-xs"></i>
+              <span>เข้าสู่ระบบ</span>
+            </button>
+          </form>
+
+          <p class="mt-6 pt-5 border-t border-slate-100 text-center text-xs text-slate-500">
+            {settings.hospital_name} {settings.hospital_location} &bull; พ.ศ. {buddhistYear}
+          </p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script is:inline>
+    (function () {
+      const form = document.getElementById('login-form');
+      const errBox = document.getElementById('login-error');
+      const errText = document.getElementById('login-error-text');
+      const submitBtn = document.getElementById('btn-submit');
+
+      function setSubmitState(loading) {
+        submitBtn.disabled = loading;
+        submitBtn.replaceChildren();
+        const icon = document.createElement('i');
+        icon.className = loading ? 'fa-solid fa-spinner fa-spin text-xs' : 'fa-solid fa-right-to-bracket text-xs';
+        const span = document.createElement('span');
+        span.textContent = loading ? 'กำลังตรวจสอบข้อมูล...' : 'เข้าสู่ระบบ';
+        submitBtn.appendChild(icon);
+        submitBtn.appendChild(span);
+      }
+
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errBox?.classList.add('hidden');
+        setSubmitState(true);
+
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+
+        try {
+          const res = await fetch(window.hs4Url('/api/auth/login'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password }),
+          });
+          const json = await res.json();
+
+          if (!res.ok || !json.ok) {
+            errText.textContent = json.error || 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
+            errBox?.classList.remove('hidden');
+            setSubmitState(false);
+            return;
+          }
+
+          window.hs4Toast?.('เข้าสู่ระบบสำเร็จ กำลังพาท่านไปยังหน้าหลัก', 'success');
+          setTimeout(() => {
+            window.location.href = window.hs4Url('/');
+          }, 400);
+        } catch {
+          errText.textContent = 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้';
+          errBox?.classList.remove('hidden');
+          setSubmitState(false);
+        }
+      });
+    })();
+  </script>
+</BaseLayout>

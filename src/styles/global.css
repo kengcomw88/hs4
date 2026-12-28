@@ -1,0 +1,89 @@
+@import "tailwindcss";
+@import "@fortawesome/fontawesome-free/css/all.min.css";
+
+@theme {
+  --font-sans: "Sarabun", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --color-gov-primary: #0f5132;
+  --color-gov-primary-dark: #0a3622;
+  --color-gov-primary-light: #e8f3ee;
+  --color-gov-gold: #b68d40;
+  --color-gov-gold-light: #f8f2e4;
+  --color-gov-canvas: #f4f6f5;
+  --color-gov-border: #d6dfe5;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    color: #0f172a;
+    background-color: var(--color-gov-canvas);
+  }
+
+  body {
+    @apply bg-[var(--color-gov-canvas)] text-slate-900 antialiased;
+    font-feature-settings: "tnum" 1;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gov-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* Tabular numbers for IDs, counts, and timestamps */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Official thin gold-green accent rule */
+.gov-top-rule {
+  border-top: 3px solid var(--color-gov-primary);
+}
+
+/* Subtle institutional scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #edf1ef;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #b8c4be;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #8fa198;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.2s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

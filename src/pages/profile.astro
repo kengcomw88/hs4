@@ -1,0 +1,153 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import { getVerifiedSession } from '../lib/auth';
+import { withBase } from '../lib/url';
+
+const user = await getVerifiedSession(Astro.cookies);
+if (!user) {
+  return Astro.redirect(withBase('/login'));
+}
+---
+
+<BaseLayout title="โปรไฟล์ของฉัน | ระบบประเมินมาตรฐาน HS4" pageTitle="โปรไฟล์ของฉัน">
+  <PageHero
+    eyebrow="บัญชีผู้ใช้งาน"
+    title="โปรไฟล์ของฉัน"
+    subtitle="จัดการข้อมูลชื่อ - นามสกุล และเปลี่ยนรหัสผ่านสำหรับการเข้าสู่ระบบ"
+    icon="fa-id-card"
+    breadcrumbs={[
+      { label: 'หน้าหลัก', href: withBase('/') },
+      { label: 'โปรไฟล์ของฉัน' },
+    ]}
+  />
+
+  <main class="flex-1 py-8 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-2xl mx-auto">
+      <div class="bg-white rounded-lg border border-slate-200 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-[#f8faf9] border-b border-slate-200 flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-800">ข้อมูลบัญชีผู้ใช้งาน</h2>
+          <span class="px-2.5 py-0.5 rounded text-xs font-bold bg-[#e8f3ee] text-[#0f5132] border border-[#0f5132]/20">
+            {user.role === 'admin' ? 'ผู้ดูแลระบบ' : 'เจ้าหน้าที่'}
+          </span>
+        </div>
+
+        <form id="profile-form" class="p-6 space-y-5">
+          <div>
+            <label for="p-username" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              ชื่อผู้ใช้งาน (อ่านอย่างเดียว)
+            </label>
+            <input
+              type="text"
+              id="p-username"
+              value={user.username}
+              disabled
+              class="w-full border border-slate-200 rounded-md px-3.5 py-2.5 text-sm bg-slate-100 text-slate-500 cursor-not-allowed"
+            />
+          </div>
+
+          <div>
+            <label for="p-fullname" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              ชื่อ - นามสกุล
+            </label>
+            <input
+              type="text"
+              id="p-fullname"
+              value={user.fullname}
+              required
+              maxlength="150"
+              class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+            <div>
+              <label for="p-password" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                รหัสผ่านใหม่
+              </label>
+              <input
+                type="password"
+                id="p-password"
+                autocomplete="new-password"
+                placeholder="เว้นว่างหากไม่เปลี่ยน (≥ 6 ตัวอักษร)"
+                class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+              />
+            </div>
+
+            <div>
+              <label for="p-confirm" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                ยืนยันรหัสผ่านใหม่
+              </label>
+              <input
+                type="password"
+                id="p-confirm"
+                autocomplete="new-password"
+                placeholder="กรอกรหัสผ่านใหม่อีกครั้ง"
+                class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+              />
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2.5 pt-4 border-t border-slate-200">
+            <a
+              href={withBase('/')}
+              class="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-md transition-colors"
+            >
+              <i class="fa-solid fa-arrow-left text-xs"></i>
+              <span>กลับหน้าหลัก</span>
+            </a>
+            <button
+              type="submit"
+              class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0f5132] hover:bg-[#0a3622] text-white text-sm font-semibold rounded-md transition-colors cursor-pointer"
+            >
+              <i class="fa-solid fa-floppy-disk text-xs"></i>
+              <span>บันทึกการเปลี่ยนแปลง</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <script is:inline define:vars={{ userId: user.id }}>
+    (function () {
+      const form = document.getElementById('profile-form');
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fullname = document.getElementById('p-fullname').value.trim();
+        const password = document.getElementById('p-password').value;
+        const confirmPw = document.getElementById('p-confirm').value;
+
+        if (!fullname) {
+          window.hs4Toast?.('กรุณากรอกชื่อ - นามสกุล', 'error');
+          return;
+        }
+        if (password && password.length < 6) {
+          window.hs4Toast?.('รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร', 'error');
+          return;
+        }
+        if (password && password !== confirmPw) {
+          window.hs4Toast?.('รหัสผ่านและยืนยันรหัสผ่านไม่ตรงกัน', 'error');
+          return;
+        }
+
+        try {
+          const res = await fetch(window.hs4Url('/api/users/' + userId), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fullname, password }),
+          });
+          const json = await res.json();
+          if (!res.ok || !json.ok) {
+            window.hs4Toast?.(json.error || 'บันทึกไม่สำเร็จ', 'error');
+            return;
+          }
+          window.hs4Toast?.('อัปเดตโปรไฟล์เรียบร้อยแล้ว', 'success');
+          setTimeout(() => window.location.reload(), 450);
+        } catch {
+          window.hs4Toast?.('เกิดข้อผิดพลาดในการเชื่อมต่อ', 'error');
+        }
+      });
+    })();
+  </script>
+</BaseLayout>

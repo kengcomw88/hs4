@@ -1,0 +1,408 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHero from '../../components/PageHero.astro';
+import { getVerifiedSession } from '../../lib/auth';
+import { canDeleteDocument, getFileIconClass, replaceYearPlaceholders } from '../../lib/api';
+import { getTopicDetail } from '../../lib/repository';
+import { withBase } from '../../lib/url';
+
+const topicId = Number(Astro.params.id);
+if (!Number.isInteger(topicId) || topicId <= 0) {
+  return Astro.redirect(withBase('/'));
+}
+
+const [detail, user] = await Promise.all([
+  getTopicDetail(topicId).catch((err) => {
+    console.error('[TOPIC] Failed to load topic detail:', err instanceof Error ? err.message : err);
+    return null;
+  }),
+  getVerifiedSession(Astro.cookies),
+]);
+
+if (!detail) {
+  return Astro.redirect(withBase('/'));
+}
+
+const { topic, sections } = detail;
+const totalSubSections = sections.reduce((sum, s) => sum + s.sub_sections.length, 0);
+const totalDocuments = sections.reduce(
+  (sum, s) => sum + s.sub_sections.reduce((subSum, sub) => subSum + (sub.documents?.length ?? 0), 0),
+  0
+);
+
+function formatThaiDate(dateStr: string): string {
+  if (!dateStr) return '-';
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return d.toLocaleString('th-TH', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+---
+
+<BaseLayout title={`ด้านที่ ${topic.topic_id} | ระบบประเมินมาตรฐาน HS4`} pageTitle={`ด้านที่ ${topic.topic_id}`}>
+  <PageHero
+    eyebrow="เอกสารเกณฑ์มาตรฐาน HS4"
+    title={`ด้านที่ ${topic.topic_id}`}
+    subtitle={topic.topic}
+    badgeText={String(topic.topic_id)}
+    breadcrumbs={[
+      { label: 'หน้าหลัก', href: withBase('/') },
+      { label: `ด้านที่ ${topic.topic_id}` },
+    ]}
+  >
+    <div slot="meta" class="grid grid-cols-3 divide-x divide-slate-200 bg-[#f8faf9] border border-slate-200 rounded-lg overflow-hidden text-center">
+      <div class="px-4 py-2.5">
+        <p class="text-[11px] font-semibold text-slate-500">หมวดรอง</p>
+        <p class="text-lg font-extrabold text-slate-900 tabular-nums">{sections.length}</p>
+      </div>
+      <div class="px-4 py-2.5">
+        <p class="text-[11px] font-semibold text-slate-500">เกณฑ์ย่อย</p>
+        <p class="text-lg font-extrabold text-slate-900 tabular-nums">{totalSubSections}</p>
+      </div>
+      <div class="px-4 py-2.5">
+        <p class="text-[11px] font-semibold text-slate-500">เอกสารแนบ</p>
+        <p class="text-lg font-extrabold text-[#0f5132] tabular-nums">{totalDocuments}</p>
+      </div>
+    </div>
+  </PageHero>
+
+  <main class="flex-1 py-8 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto">
+      <!-- Toolbar -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+        <div class="relative w-full sm:w-80">
+          <label for="criteria-search" class="sr-only">ค้นหาส่วนหรือเกณฑ์การประเมิน</label>
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input
+            id="criteria-search"
+            type="search"
+            placeholder="ค้นหาชื่อส่วน หรือ เกณฑ์การประเมิน..."
+            class="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+          />
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <button
+            id="btn-expand-all"
+            type="button"
+            class="inline-flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-300 hover:border-[#0f5132] text-slate-700 hover:text-[#0f5132] text-xs font-semibold rounded-md transition-colors cursor-pointer"
+          >
+            <i class="fa-solid fa-angles-down"></i>
+            <span>ขยายทั้งหมด</span>
+          </button>
+          <a
+            href={withBase('/')}
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md transition-colors"
+          >
+            <i class="fa-solid fa-arrow-left text-[11px]"></i>
+            <span>กลับหน้าหลัก</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Structured Accordion Table -->
+      <div class="bg-white rounded-lg border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 border-b border-slate-200 text-slate-600">
+                <th class="px-4 py-3.5 text-xs font-bold uppercase tracking-wider w-16 text-center">ลำดับ</th>
+                <th class="px-4 py-3.5 text-xs font-bold uppercase tracking-wider">ส่วนของเกณฑ์การประเมิน (Section)</th>
+                <th class="px-4 py-3.5 text-xs font-bold uppercase tracking-wider w-36 text-center">เกณฑ์ย่อย</th>
+                <th class="px-4 py-3.5 text-xs font-bold uppercase tracking-wider w-36 text-center">เอกสารแนบ</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              {sections.length === 0 ? (
+                <tr>
+                  <td colspan="4" class="px-6 py-12 text-center text-slate-500 text-sm">
+                    ยังไม่มีข้อมูลส่วนการประเมินในด้านนี้
+                  </td>
+                </tr>
+              ) : (
+                sections.map((section, sIdx) => {
+                  const secDocCount = section.sub_sections.reduce((acc, sub) => acc + (sub.documents?.length ?? 0), 0);
+                  const searchBlob = [
+                    section.section_name,
+                    ...section.sub_sections.map((ss) => replaceYearPlaceholders(ss.sub_section)),
+                  ]
+                    .join(' ')
+                    .toLowerCase();
+
+                  return (
+                    <>
+                      <tr
+                        class="section-toggle group hover:bg-[#f4f9f6] transition-colors cursor-pointer"
+                        data-section-id={section.section_id}
+                        data-search={searchBlob}
+                        tabindex="0"
+                        role="button"
+                        aria-expanded="false"
+                        aria-controls={`section-panel-${section.section_id}`}
+                      >
+                        <td class="px-4 py-4 text-center">
+                          <span class="inline-flex items-center justify-center w-8 h-8 rounded-md bg-slate-100 text-slate-700 font-bold text-xs tabular-nums group-hover:bg-[#0f5132] group-hover:text-white transition-colors">
+                            {sIdx + 1}
+                          </span>
+                        </td>
+                        <td class="px-4 py-4">
+                          <div class="flex items-center gap-3">
+                            <i
+                              class={`fa-solid fa-chevron-right text-slate-400 text-xs transition-transform duration-150 section-icon-${section.section_id}`}
+                            />
+                            <span class="text-slate-900 font-bold text-sm sm:text-base leading-snug group-hover:text-[#0f5132] transition-colors">
+                              {section.section_name}
+                            </span>
+                          </div>
+                        </td>
+                        <td class="px-4 py-4 text-center">
+                          <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 tabular-nums">
+                            {section.sub_sections.length} ข้อ
+                          </span>
+                        </td>
+                        <td class="px-4 py-4 text-center">
+                          <span
+                            class={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold border tabular-nums ${
+                              secDocCount > 0
+                                ? 'bg-[#e8f3ee] text-[#0f5132] border-[#0f5132]/20'
+                                : 'bg-slate-50 text-slate-400 border-slate-200'
+                            }`}
+                          >
+                            <i class="fa-solid fa-file-lines text-[10px]"></i>
+                            <span>{secDocCount} ไฟล์</span>
+                          </span>
+                        </td>
+                      </tr>
+
+                      <tr
+                        id={`section-panel-${section.section_id}`}
+                        class="section-panel hidden bg-[#f8faf9]"
+                        data-parent-id={section.section_id}
+                      >
+                        <td colspan="4" class="p-0">
+                          <div class="px-4 sm:px-10 py-5 border-t border-slate-200/80">
+                            {section.sub_sections.length === 0 ? (
+                              <p class="text-slate-500 text-center py-4 text-sm">ยังไม่มีรายการเกณฑ์ย่อยในส่วนนี้</p>
+                            ) : (
+                              <div class="bg-white rounded-lg border border-slate-200 divide-y divide-slate-200 overflow-hidden">
+                                {section.sub_sections.map((sub, subIdx) => (
+                                  <div class="p-4 sm:p-5">
+                                    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                                      <div class="flex items-start gap-3 flex-1 min-w-0">
+                                        <span class="inline-flex items-center justify-center w-7 h-7 rounded bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs tabular-nums shrink-0 mt-0.5">
+                                          {subIdx + 1}
+                                        </span>
+                                        <div class="flex-1 min-w-0">
+                                          <h3 class="text-sm sm:text-base font-semibold text-slate-900 leading-relaxed">
+                                            {replaceYearPlaceholders(sub.sub_section)}
+                                          </h3>
+
+                                          {sub.documents && sub.documents.length > 0 ? (
+                                            <div class="mt-3 space-y-2">
+                                              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                                                เอกสารหลักฐานที่แนบแล้ว ({sub.documents.length} ไฟล์)
+                                              </p>
+                                              {sub.documents.map((doc) => {
+                                                const fi = getFileIconClass(doc.filename);
+                                                const allowDelete = canDeleteDocument(doc, user);
+                                                return (
+                                                  <div
+                                                    id={`doc-row-${doc.id}`}
+                                                    class="flex items-center justify-between gap-3 bg-[#f8faf9] border border-slate-200 rounded-md px-3 py-2 hover:border-[#0f5132]/40 hover:bg-white transition-colors"
+                                                  >
+                                                    <div class="flex items-center gap-3 min-w-0">
+                                                      <div class="w-8 h-8 rounded bg-white border border-slate-200 flex items-center justify-center shrink-0">
+                                                        <i class={`fa-solid ${fi.icon} ${fi.color}`} />
+                                                      </div>
+                                                      <div class="min-w-0">
+                                                        <p class="text-xs sm:text-sm font-semibold text-slate-800 truncate">
+                                                          {doc.title}
+                                                        </p>
+                                                        <p class="text-[11px] text-slate-500 tabular-nums">
+                                                          <i class="fa-regular fa-clock mr-1"></i>
+                                                          อัปโหลดเมื่อ {formatThaiDate(doc.upload_date)}
+                                                        </p>
+                                                      </div>
+                                                    </div>
+
+                                                    <div class="flex items-center gap-1.5 shrink-0">
+                                                      <a
+                                                        href={withBase(`/uploads/${encodeURIComponent(doc.filename)}`)}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        title="เปิดดูเอกสาร"
+                                                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-slate-200 bg-white text-slate-700 hover:border-[#0f5132] hover:text-[#0f5132] text-xs font-semibold transition-colors"
+                                                      >
+                                                        <i class="fa-solid fa-eye text-[11px]"></i>
+                                                        <span class="hidden sm:inline">เปิดดู</span>
+                                                      </a>
+                                                      <button
+                                                        type="button"
+                                                        class="btn-copy-link w-8 h-8 inline-flex items-center justify-center rounded border border-slate-200 bg-white text-slate-600 hover:border-[#0f5132] hover:text-[#0f5132] transition-colors cursor-pointer"
+                                                        data-file-path={withBase(`/uploads/${encodeURIComponent(doc.filename)}`)}
+                                                        title="คัดลอกลิงก์เอกสาร"
+                                                      >
+                                                        <i class="fa-solid fa-link text-xs"></i>
+                                                      </button>
+                                                      {allowDelete && (
+                                                        <button
+                                                          type="button"
+                                                          class="btn-delete-doc w-8 h-8 inline-flex items-center justify-center rounded border border-red-200 bg-white text-red-600 hover:bg-red-600 hover:text-white transition-colors cursor-pointer"
+                                                          data-doc-id={doc.id}
+                                                          title="ลบเอกสาร"
+                                                        >
+                                                          <i class="fa-solid fa-trash-can text-xs"></i>
+                                                        </button>
+                                                      )}
+                                                    </div>
+                                                  </div>
+                                                );
+                                              })}
+                                            </div>
+                                          ) : (
+                                            <div class="mt-2">
+                                              <span class="inline-flex items-center gap-1.5 text-xs text-slate-400 bg-slate-50 px-2.5 py-1 rounded border border-slate-200/80">
+                                                <i class="fa-regular fa-file"></i>
+                                                ยังไม่มีเอกสารแนบ
+                                              </span>
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+
+                                      {user && (
+                                        <div class="shrink-0 pl-10 sm:pl-0">
+                                          <a
+                                            href={withBase(`/upload?subsec_id=${sub.subsec_id}&topic_id=${topic.topic_id}&section_id=${section.section_id}`)}
+                                            class="inline-flex items-center gap-2 px-3.5 py-2 bg-[#0f5132] hover:bg-[#0a3622] text-white text-xs font-semibold rounded-md transition-colors"
+                                          >
+                                            <i class="fa-solid fa-paperclip"></i>
+                                            <span>แนบเอกสาร</span>
+                                          </a>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    </>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script is:inline>
+    (function () {
+      function toggleSection(row) {
+        const id = row.getAttribute('data-section-id');
+        const panel = document.getElementById('section-panel-' + id);
+        const icon = document.querySelector('.section-icon-' + id);
+        if (!panel) return;
+        const hidden = panel.classList.toggle('hidden');
+        row.setAttribute('aria-expanded', String(!hidden));
+        if (icon) icon.classList.toggle('rotate-90', !hidden);
+      }
+
+      document.querySelectorAll('.section-toggle').forEach((row) => {
+        row.addEventListener('click', () => toggleSection(row));
+        row.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleSection(row);
+          }
+        });
+      });
+
+      const expandBtn = document.getElementById('btn-expand-all');
+      let allExpanded = false;
+      if (expandBtn) {
+        expandBtn.addEventListener('click', () => {
+          allExpanded = !allExpanded;
+          document.querySelectorAll('.section-toggle').forEach((row) => {
+            if (row.classList.contains('hidden')) return;
+            const id = row.getAttribute('data-section-id');
+            const panel = document.getElementById('section-panel-' + id);
+            const icon = document.querySelector('.section-icon-' + id);
+            panel?.classList.toggle('hidden', !allExpanded);
+            row.setAttribute('aria-expanded', String(allExpanded));
+            icon?.classList.toggle('rotate-90', allExpanded);
+          });
+          expandBtn.replaceChildren();
+          const ic = document.createElement('i');
+          ic.className = allExpanded ? 'fa-solid fa-angles-up' : 'fa-solid fa-angles-down';
+          const sp = document.createElement('span');
+          sp.textContent = allExpanded ? 'ย่อทั้งหมด' : 'ขยายทั้งหมด';
+          expandBtn.appendChild(ic);
+          expandBtn.appendChild(sp);
+        });
+      }
+
+      const search = document.getElementById('criteria-search');
+      search?.addEventListener('input', () => {
+        const q = search.value.trim().toLowerCase();
+        document.querySelectorAll('.section-toggle').forEach((row) => {
+          const id = row.getAttribute('data-section-id');
+          const panel = document.getElementById('section-panel-' + id);
+          const text = row.getAttribute('data-search') || '';
+          const match = !q || text.includes(q);
+          row.classList.toggle('hidden', !match);
+          if (!match) {
+            panel?.classList.add('hidden');
+            row.setAttribute('aria-expanded', 'false');
+          } else if (q) {
+            panel?.classList.remove('hidden');
+            row.setAttribute('aria-expanded', 'true');
+            document.querySelector('.section-icon-' + id)?.classList.add('rotate-90');
+          }
+        });
+      });
+
+      document.querySelectorAll('.btn-copy-link').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const path = btn.getAttribute('data-file-path') || '';
+          const fullUrl = window.location.origin + path;
+          navigator.clipboard
+            .writeText(fullUrl)
+            .then(() => window.hs4Toast?.('คัดลอกลิงก์เอกสารเรียบร้อยแล้ว', 'success'))
+            .catch(() => window.hs4Toast?.('ไม่สามารถคัดลอกลิงก์ได้', 'error'));
+        });
+      });
+
+      document.querySelectorAll('.btn-delete-doc').forEach((btn) => {
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const docId = btn.getAttribute('data-doc-id');
+          if (!docId || !confirm('คุณต้องการลบเอกสารนี้ใช่หรือไม่?')) return;
+
+          try {
+            const res = await fetch(window.hs4Url('/api/documents/' + docId), { method: 'DELETE' });
+            const json = await res.json();
+            if (!res.ok || !json.ok) {
+              window.hs4Toast?.(json.error || 'ลบเอกสารไม่สำเร็จ', 'error');
+              return;
+            }
+            document.getElementById('doc-row-' + docId)?.remove();
+            window.hs4Toast?.('ลบเอกสารเรียบร้อยแล้ว', 'success');
+          } catch {
+            window.hs4Toast?.('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์', 'error');
+          }
+        });
+      });
+    })();
+  </script>
+</BaseLayout>

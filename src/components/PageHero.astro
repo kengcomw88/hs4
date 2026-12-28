@@ -1,0 +1,79 @@
+---
+interface BreadcrumbItem {
+  label: string;
+  href?: string;
+}
+
+interface Props {
+  title: string;
+  subtitle?: string;
+  icon?: string;
+  badgeText?: string;
+  eyebrow?: string;
+  breadcrumbs?: BreadcrumbItem[];
+}
+
+const {
+  title,
+  subtitle,
+  icon = 'fa-layer-group',
+  badgeText,
+  eyebrow,
+  breadcrumbs = [],
+} = Astro.props;
+---
+
+<section class="bg-white border-b border-slate-200">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7">
+    {breadcrumbs.length > 0 && (
+      <nav class="mb-4" aria-label="ตำแหน่งหน้าปัจจุบัน">
+        <ol class="flex items-center flex-wrap gap-1.5 text-xs text-slate-500">
+          {breadcrumbs.map((crumb, idx) => (
+            <li class="inline-flex items-center gap-1.5">
+              {idx > 0 && <i class="fa-solid fa-chevron-right text-[9px] text-slate-400" />}
+              {crumb.href ? (
+                <a href={crumb.href} class="hover:text-[#0f5132] hover:underline transition-colors inline-flex items-center gap-1">
+                  {idx === 0 && <i class="fa-solid fa-house text-[10px]" />}
+                  <span>{crumb.label}</span>
+                </a>
+              ) : (
+                <span class="text-slate-800 font-semibold">{crumb.label}</span>
+              )}
+            </li>
+          ))}
+        </ol>
+      </nav>
+    )}
+
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <div class="flex items-start gap-4 border-l-4 border-[#0f5132] pl-4 min-w-0">
+        <div class="w-12 h-12 rounded-lg bg-[#e8f3ee] border border-[#0f5132]/15 text-[#0f5132] flex items-center justify-center shrink-0 mt-0.5">
+          {badgeText ? (
+            <span class="font-extrabold text-xl tabular-nums">{badgeText}</span>
+          ) : (
+            <i class={`fa-solid ${icon} text-lg`} />
+          )}
+        </div>
+        <div class="min-w-0">
+          {eyebrow && (
+            <p class="text-xs font-bold uppercase tracking-wider text-[#0f5132] mb-1">
+              {eyebrow}
+            </p>
+          )}
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 leading-snug">
+            {title}
+          </h1>
+          {subtitle && (
+            <p class="text-slate-600 text-sm sm:text-base mt-1 leading-relaxed max-w-3xl">
+              {subtitle}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div class="shrink-0">
+        <slot name="meta" />
+      </div>
+    </div>
+  </div>
+</section>

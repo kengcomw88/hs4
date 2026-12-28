@@ -1,0 +1,349 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHero from '../../components/PageHero.astro';
+import { getVerifiedSession } from '../../lib/auth';
+import { listUsers } from '../../lib/repository';
+import { withBase } from '../../lib/url';
+
+const currentUser = await getVerifiedSession(Astro.cookies);
+if (!currentUser) return Astro.redirect(withBase('/login'));
+if (currentUser.role !== 'admin') return Astro.redirect(withBase('/'));
+
+const users = await listUsers();
+---
+
+<BaseLayout title="จัดการผู้ใช้งาน | ระบบประเมินมาตรฐาน HS4" pageTitle="จัดการผู้ใช้งาน">
+  <PageHero
+    eyebrow="การจัดการระบบ (ผู้ดูแลระบบ)"
+    title="จัดการผู้ใช้งาน"
+    subtitle="บริหารจัดการบัญชีเจ้าหน้าที่และกำหนดสิทธิ์การเข้าถึงระบบ"
+    icon="fa-users-gear"
+    breadcrumbs={[
+      { label: 'หน้าหลัก', href: withBase('/') },
+      { label: 'จัดการผู้ใช้งาน' },
+    ]}
+  />
+
+  <main class="flex-1 py-8 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto space-y-6">
+      <!-- Form Card -->
+      <section id="user-form-card" class="bg-white rounded-lg border border-slate-200 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-[#f8faf9] border-b border-slate-200">
+          <h2 id="form-title" class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-user-plus text-[#0f5132]"></i>
+            <span>เพิ่มผู้ใช้งานใหม่</span>
+          </h2>
+        </div>
+
+        <form id="user-form" class="p-6 space-y-4">
+          <input type="hidden" id="edit-id" value="" />
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label for="u-username" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                ชื่อผู้ใช้งาน <span class="text-red-600">*</span>
+              </label>
+              <input
+                type="text"
+                id="u-username"
+                required
+                placeholder="เช่น staff01"
+                class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15 disabled:bg-slate-100 disabled:text-slate-500"
+              />
+            </div>
+
+            <div>
+              <label for="u-fullname" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                ชื่อ - นามสกุล <span class="text-red-600">*</span>
+              </label>
+              <input
+                type="text"
+                id="u-fullname"
+                required
+                placeholder="เช่น สมชาย ใจดี"
+                class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+              />
+            </div>
+
+            <div>
+              <label for="u-password" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                รหัสผ่าน <span id="pw-hint" class="text-xs font-normal text-slate-400">(อย่างน้อย 6 ตัวอักษร)</span>
+              </label>
+              <input
+                type="password"
+                id="u-password"
+                placeholder="••••••••"
+                class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+              />
+            </div>
+
+            <div>
+              <label for="u-confirm" class="block text-sm font-semibold text-slate-700 mb-1.5">ยืนยันรหัสผ่าน</label>
+              <input
+                type="password"
+                id="u-confirm"
+                placeholder="••••••••"
+                class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+              />
+            </div>
+
+            <div>
+              <label for="u-role" class="block text-sm font-semibold text-slate-700 mb-1.5">สิทธิ์การใช้งาน</label>
+              <select
+                id="u-role"
+                required
+                class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+              >
+                <option value="user">เจ้าหน้าที่ (ผู้ใช้ทั่วไป)</option>
+                <option value="admin">ผู้ดูแลระบบ</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="u-status" class="block text-sm font-semibold text-slate-700 mb-1.5">สถานะบัญชี</label>
+              <select
+                id="u-status"
+                required
+                class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+              >
+                <option value="1">เปิดใช้งาน</option>
+                <option value="0">ปิดใช้งาน</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+            <button
+              id="btn-cancel"
+              type="button"
+              class="hidden inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-md transition-colors cursor-pointer"
+            >
+              <i class="fa-solid fa-xmark text-xs"></i>
+              <span>ยกเลิก</span>
+            </button>
+            <button
+              type="submit"
+              class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0f5132] hover:bg-[#0a3622] text-white text-sm font-semibold rounded-md transition-colors cursor-pointer"
+            >
+              <i class="fa-solid fa-floppy-disk text-xs"></i>
+              <span id="btn-save-label">เพิ่มผู้ใช้งาน</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Users Table Card -->
+      <section class="bg-white rounded-lg border border-slate-200 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-[#f8faf9] border-b border-slate-200">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-list text-[#0f5132]"></i>
+            <span>รายการผู้ใช้งานทั้งหมด (<span class="tabular-nums">{users.length}</span> บัญชี)</span>
+          </h2>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200">
+            <thead class="bg-slate-100 text-slate-600">
+              <tr>
+                <th class="py-3 px-5 text-left text-xs font-bold uppercase tracking-wider w-16">รหัส</th>
+                <th class="py-3 px-5 text-left text-xs font-bold uppercase tracking-wider">ชื่อผู้ใช้</th>
+                <th class="py-3 px-5 text-left text-xs font-bold uppercase tracking-wider">ชื่อ - นามสกุล</th>
+                <th class="py-3 px-5 text-left text-xs font-bold uppercase tracking-wider">สิทธิ์</th>
+                <th class="py-3 px-5 text-left text-xs font-bold uppercase tracking-wider">สถานะ</th>
+                <th class="py-3 px-5 text-center text-xs font-bold uppercase tracking-wider w-44">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-slate-200">
+              {users.length === 0 ? (
+                <tr>
+                  <td colspan="6" class="py-10 text-center text-slate-500 text-sm">ยังไม่มีผู้ใช้งานในระบบ</td>
+                </tr>
+              ) : (
+                users.map((u) => (
+                  <tr class="hover:bg-[#f8faf9] transition-colors">
+                    <td class="py-3.5 px-5 text-sm font-bold text-slate-700 tabular-nums">{u.id}</td>
+                    <td class="py-3.5 px-5 text-sm font-semibold text-slate-900">{u.username}</td>
+                    <td class="py-3.5 px-5 text-sm text-slate-700">{u.fullname}</td>
+                    <td class="py-3.5 px-5 text-xs">
+                      <span
+                        class={`px-2.5 py-0.5 inline-flex font-bold rounded border ${
+                          u.role === 'admin'
+                            ? 'bg-[#f8f2e4] text-[#7c5c1e] border-[#b68d40]/40'
+                            : 'bg-slate-100 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        {u.role === 'admin' ? 'ผู้ดูแลระบบ' : 'เจ้าหน้าที่'}
+                      </span>
+                    </td>
+                    <td class="py-3.5 px-5 text-xs">
+                      <span
+                        class={`px-2.5 py-0.5 inline-flex font-bold rounded border ${
+                          u.status === '1'
+                            ? 'bg-[#e8f3ee] text-[#0f5132] border-[#0f5132]/20'
+                            : 'bg-red-50 text-red-700 border-red-200'
+                        }`}
+                      >
+                        {u.status === '1' ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}
+                      </span>
+                    </td>
+                    <td class="py-3.5 px-5 text-center">
+                      <div class="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          class="btn-edit inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 text-slate-700 hover:border-[#0f5132] hover:text-[#0f5132] rounded text-xs font-semibold transition-colors cursor-pointer"
+                          data-id={u.id}
+                          data-username={u.username}
+                          data-fullname={u.fullname}
+                          data-role={u.role}
+                          data-status={u.status}
+                        >
+                          <i class="fa-solid fa-pen-to-square"></i>
+                          <span>แก้ไข</span>
+                        </button>
+                        {currentUser.id !== u.id && (
+                          <button
+                            type="button"
+                            class="btn-delete inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-red-200 text-red-600 hover:bg-red-600 hover:text-white rounded text-xs font-semibold transition-colors cursor-pointer"
+                            data-id={u.id}
+                          >
+                            <i class="fa-solid fa-trash-can"></i>
+                            <span>ลบ</span>
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script is:inline>
+    (function () {
+      const form = document.getElementById('user-form');
+      const editId = document.getElementById('edit-id');
+      const usernameInput = document.getElementById('u-username');
+      const fullnameInput = document.getElementById('u-fullname');
+      const passwordInput = document.getElementById('u-password');
+      const confirmInput = document.getElementById('u-confirm');
+      const roleSelect = document.getElementById('u-role');
+      const statusSelect = document.getElementById('u-status');
+      const formTitle = document.getElementById('form-title');
+      const pwHint = document.getElementById('pw-hint');
+      const saveLabel = document.getElementById('btn-save-label');
+      const cancelBtn = document.getElementById('btn-cancel');
+
+      function setFormHeading(iconClass, text) {
+        formTitle.replaceChildren();
+        const ic = document.createElement('i');
+        ic.className = iconClass;
+        const sp = document.createElement('span');
+        sp.textContent = text;
+        formTitle.appendChild(ic);
+        formTitle.appendChild(sp);
+      }
+
+      function resetForm() {
+        editId.value = '';
+        usernameInput.value = '';
+        usernameInput.disabled = false;
+        fullnameInput.value = '';
+        passwordInput.value = '';
+        confirmInput.value = '';
+        roleSelect.value = 'user';
+        statusSelect.value = '1';
+        setFormHeading('fa-solid fa-user-plus text-[#0f5132]', 'เพิ่มผู้ใช้งานใหม่');
+        pwHint.textContent = '(อย่างน้อย 6 ตัวอักษร)';
+        saveLabel.textContent = 'เพิ่มผู้ใช้งาน';
+        cancelBtn.classList.add('hidden');
+      }
+
+      cancelBtn?.addEventListener('click', resetForm);
+
+      document.querySelectorAll('.btn-edit').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          editId.value = btn.getAttribute('data-id') || '';
+          usernameInput.value = btn.getAttribute('data-username') || '';
+          usernameInput.disabled = true;
+          fullnameInput.value = btn.getAttribute('data-fullname') || '';
+          passwordInput.value = '';
+          confirmInput.value = '';
+          roleSelect.value = btn.getAttribute('data-role') || 'user';
+          statusSelect.value = btn.getAttribute('data-status') || '1';
+          setFormHeading('fa-solid fa-user-gear text-[#b68d40]', 'แก้ไขข้อมูลผู้ใช้: ' + usernameInput.value);
+          pwHint.textContent = '(เว้นว่างหากไม่เปลี่ยน)';
+          saveLabel.textContent = 'บันทึกการเปลี่ยนแปลง';
+          cancelBtn.classList.remove('hidden');
+          fullnameInput.focus();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = editId.value;
+        const password = passwordInput.value;
+        const confirmPw = confirmInput.value;
+
+        if (!id && !password) {
+          window.hs4Toast?.('กรุณากรอกรหัสผ่าน', 'error');
+          return;
+        }
+        if (password && password !== confirmPw) {
+          window.hs4Toast?.('รหัสผ่านและยืนยันรหัสผ่านไม่ตรงกัน', 'error');
+          return;
+        }
+
+        const payload = {
+          username: usernameInput.value.trim(),
+          fullname: fullnameInput.value.trim(),
+          password,
+          role: roleSelect.value,
+          status: statusSelect.value,
+        };
+
+        const url = window.hs4Url(id ? '/api/users/' + id : '/api/users');
+        const method = id ? 'PUT' : 'POST';
+
+        try {
+          const res = await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const json = await res.json();
+          if (!res.ok || !json.ok) {
+            window.hs4Toast?.(json.error || 'บันทึกไม่สำเร็จ', 'error');
+            return;
+          }
+          window.hs4Toast?.(id ? 'อัปเดตข้อมูลผู้ใช้เรียบร้อยแล้ว' : 'เพิ่มผู้ใช้งานเรียบร้อยแล้ว', 'success');
+          setTimeout(() => window.location.reload(), 450);
+        } catch {
+          window.hs4Toast?.('เกิดข้อผิดพลาดในการเชื่อมต่อ', 'error');
+        }
+      });
+
+      document.querySelectorAll('.btn-delete').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-id');
+          if (!id || !confirm('คุณแน่ใจหรือไม่ที่จะลบผู้ใช้นี้?')) return;
+          try {
+            const res = await fetch(window.hs4Url('/api/users/' + id), { method: 'DELETE' });
+            const json = await res.json();
+            if (!res.ok || !json.ok) {
+              window.hs4Toast?.(json.error || 'ลบไม่สำเร็จ', 'error');
+              return;
+            }
+            window.hs4Toast?.('ลบผู้ใช้งานเรียบร้อยแล้ว', 'success');
+            setTimeout(() => window.location.reload(), 450);
+          } catch {
+            window.hs4Toast?.('เกิดข้อผิดพลาดในการเชื่อมต่อ', 'error');
+          }
+        });
+      });
+    })();
+  </script>
+</BaseLayout>

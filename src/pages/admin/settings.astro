@@ -1,0 +1,166 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHero from '../../components/PageHero.astro';
+import { getVerifiedSession } from '../../lib/auth';
+import { getInstitutionSettings } from '../../lib/settings';
+import { withBase } from '../../lib/url';
+
+const currentUser = await getVerifiedSession(Astro.cookies);
+if (!currentUser) return Astro.redirect(withBase('/login'));
+if (currentUser.role !== 'admin') return Astro.redirect(withBase('/'));
+
+const settings = await getInstitutionSettings();
+---
+
+<BaseLayout title="ตั้งค่าข้อมูลโรงพยาบาล | ระบบประเมินมาตรฐาน HS4" pageTitle="ตั้งค่าข้อมูลโรงพยาบาล">
+  <PageHero
+    eyebrow="การจัดการระบบ (ผู้ดูแลระบบ)"
+    title="ตั้งค่าข้อมูลโรงพยาบาล"
+    subtitle="กำหนดชื่อหน่วยบริการ พื้นที่รับผิดชอบ และชื่อระบบที่แสดงทั่วทั้งเว็บไซต์"
+    icon="fa-building-gear"
+    breadcrumbs={[
+      { label: 'หน้าหลัก', href: withBase('/') },
+      { label: 'ตั้งค่าข้อมูลโรงพยาบาล' },
+    ]}
+  />
+
+  <main class="flex-1 py-8 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-5xl mx-auto">
+      <section class="bg-white rounded-lg border border-slate-200 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-[#f8faf9] border-b border-slate-200">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-sliders text-[#0f5132]"></i>
+            <span>ข้อมูลที่แสดงบนหน้าเว็บไซต์</span>
+          </h2>
+        </div>
+
+        <form id="settings-form" class="p-6 space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label for="hospital-name" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                ชื่อโรงพยาบาล / หน่วยบริการ <span class="text-red-600">*</span>
+              </label>
+              <input
+                id="hospital-name"
+                type="text"
+                required
+                maxlength="150"
+                value={settings.hospital_name}
+                placeholder="เช่น โรงพยาบาลตัวอย่าง"
+                class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+              />
+            </div>
+
+            <div>
+              <label for="hospital-location" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                พื้นที่รับผิดชอบ <span class="text-red-600">*</span>
+              </label>
+              <input
+                id="hospital-location"
+                type="text"
+                required
+                maxlength="250"
+                value={settings.hospital_location}
+                placeholder="เช่น อำเภอเมือง จังหวัดตัวอย่าง"
+                class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+              />
+            </div>
+
+            <div>
+              <label for="system-title" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                ชื่อระบบแบบเต็ม
+              </label>
+              <input
+                id="system-title"
+                type="text"
+                maxlength="250"
+                value={settings.system_title}
+                class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+              />
+            </div>
+
+            <div>
+              <label for="system-short-title" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                ชื่อระบบแบบสั้น
+              </label>
+              <input
+                id="system-short-title"
+                type="text"
+                maxlength="150"
+                value={settings.system_short_title}
+                class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+              />
+            </div>
+          </div>
+
+          <div class="rounded-lg border border-slate-200 bg-[#f8faf9] p-5">
+            <p class="text-xs font-bold uppercase tracking-wider text-[#0f5132] mb-3">ตัวอย่างการแสดงผล</p>
+            <div class="flex items-center gap-3">
+              <img src={withBase('/images/kch_logo.png')} alt="" class="h-12 w-auto" />
+              <div class="min-w-0 border-l border-slate-300 pl-3">
+                <p id="preview-short-title" class="font-bold text-slate-900">{settings.system_short_title}</p>
+                <p id="preview-hospital-name" class="text-sm text-slate-600 mt-0.5">{settings.hospital_name}</p>
+                <p id="preview-location" class="text-xs text-slate-500 mt-0.5">{settings.hospital_location}</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2.5 pt-4 border-t border-slate-100">
+            <button
+              type="submit"
+              class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0f5132] hover:bg-[#0a3622] text-white text-sm font-semibold rounded-md transition-colors cursor-pointer"
+            >
+              <i class="fa-solid fa-floppy-disk text-xs"></i>
+              <span>บันทึกการตั้งค่า</span>
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script is:inline>
+    (function () {
+      const form = document.getElementById('settings-form');
+      const hospitalName = document.getElementById('hospital-name');
+      const location = document.getElementById('hospital-location');
+      const shortTitle = document.getElementById('system-short-title');
+
+      function updatePreview() {
+        document.getElementById('preview-hospital-name').textContent = hospitalName.value.trim() || 'ชื่อโรงพยาบาล';
+        document.getElementById('preview-location').textContent = location.value.trim() || 'พื้นที่รับผิดชอบ';
+        document.getElementById('preview-short-title').textContent = shortTitle.value.trim() || 'ชื่อระบบ';
+      }
+
+      hospitalName.addEventListener('input', updatePreview);
+      location.addEventListener('input', updatePreview);
+      shortTitle.addEventListener('input', updatePreview);
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const payload = {
+          hospital_name: hospitalName.value.trim(),
+          hospital_location: location.value.trim(),
+          system_title: document.getElementById('system-title').value.trim(),
+          system_short_title: shortTitle.value.trim(),
+        };
+        try {
+          const response = await fetch(window.hs4Url('/api/settings'), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const json = await response.json();
+          if (!response.ok || !json.ok) {
+            window.hs4Toast?.(json.error || 'บันทึกการตั้งค่าไม่สำเร็จ', 'error');
+            return;
+          }
+          window.hs4Toast?.('บันทึกการตั้งค่าเรียบร้อยแล้ว', 'success');
+          setTimeout(() => window.location.reload(), 500);
+        } catch {
+          window.hs4Toast?.('เกิดข้อผิดพลาดในการเชื่อมต่อ', 'error');
+        }
+      });
+    })();
+  </script>
+</BaseLayout>

@@ -1,0 +1,227 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getThaiFiscalYear } from '../lib/api';
+import { listTopics } from '../lib/repository';
+import { withBase } from '../lib/url';
+import { getInstitutionSettings } from '../lib/settings';
+import type { TopicRecord } from '../lib/types';
+
+let topics: TopicRecord[] = [];
+let dbUnavailable = false;
+
+try {
+  topics = await listTopics();
+} catch (err) {
+  console.error('[HOME] Failed to load topics from MySQL:', err instanceof Error ? err.message : err);
+  dbUnavailable = true;
+}
+
+const totalDocs = topics.reduce((sum, t) => sum + (t.document_count ?? 0), 0);
+const currentFiscalYear = getThaiFiscalYear();
+const settings = await getInstitutionSettings();
+---
+
+<BaseLayout title={`${settings.system_title} | ${settings.hospital_name}`} pageTitle={settings.hospital_name}>
+  <!-- Official Institutional Masthead (Asymmetric 12-Col Grid) -->
+  <section class="bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-12">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <!-- Left 8 Cols: Official Title & Institutional Metadata -->
+        <div class="lg:col-span-8 space-y-5">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-[#f8f2e4] border border-[#b68d40]/40 text-[#7c5c1e] text-xs font-bold tracking-wide">
+            <i class="fa-solid fa-certificate text-[#b68d40]"></i>
+            <span>เกณฑ์มาตรฐานระบบบริการสุขภาพ กรมสนับสนุนบริการสุขภาพ &bull; ประจำปีงบประมาณ {currentFiscalYear}</span>
+          </div>
+
+          <div class="border-l-4 border-[#0f5132] pl-5">
+            <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 leading-tight">
+              {settings.system_title}
+            </h1>
+            <p class="mt-2.5 text-slate-600 text-base leading-relaxed max-w-2xl">
+              ศูนย์รวบรวมเอกสารหลักฐานและเกณฑ์การประเมินมาตรฐานระบบบริการสุขภาพ เพื่อรองรับการตรวจประเมินและการพัฒนาคุณภาพอย่างต่อเนื่อง
+            </p>
+          </div>
+
+          <!-- Hospital Identity Metadata Grid -->
+          <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 max-w-2xl">
+            <div class="flex items-center gap-3 px-4 py-3 rounded-lg bg-[#f4f6f5] border border-slate-200/90">
+              <div class="w-9 h-9 rounded-md bg-white border border-slate-200 text-[#0f5132] flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-hospital"></i>
+              </div>
+              <div>
+                <dt class="text-[11px] font-semibold text-slate-500">หน่วยบริการสถานพยาบาล</dt>
+                <dd class="text-sm font-bold text-slate-900">{settings.hospital_name}</dd>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 px-4 py-3 rounded-lg bg-[#f4f6f5] border border-slate-200/90">
+              <div class="w-9 h-9 rounded-md bg-white border border-slate-200 text-[#0f5132] flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-location-dot"></i>
+              </div>
+              <div>
+                <dt class="text-[11px] font-semibold text-slate-500">พื้นที่รับผิดชอบ</dt>
+                <dd class="text-sm font-bold text-slate-900">{settings.hospital_location}</dd>
+              </div>
+            </div>
+          </dl>
+        </div>
+
+        <!-- Right 4 Cols: Official Emblems & Live Evidence Summary -->
+        <div class="lg:col-span-4">
+          <div class="bg-[#f8faf9] border border-slate-200 rounded-xl overflow-hidden">
+            <div class="h-1 bg-[#0f5132]"></div>
+            <div class="p-6 flex items-center justify-center gap-6 border-b border-slate-200 bg-white">
+              <img
+                src={withBase('/images/kch_logo.png')}
+                alt={`ตราสัญลักษณ์${settings.hospital_name}`}
+                class="h-24 w-auto object-contain"
+              />
+              <div class="h-16 w-px bg-slate-200"></div>
+              <img
+                src={withBase('/images/HS4.png')}
+                alt="ตราสัญลักษณ์มาตรฐาน HS4"
+                class="h-24 w-auto object-contain"
+              />
+            </div>
+            <div class="grid grid-cols-2 divide-x divide-slate-200">
+              <div class="p-4 text-center">
+                <p class="text-[11px] font-semibold text-slate-500">ด้านมาตรฐานทั้งหมด</p>
+                <p class="mt-1 text-2xl font-extrabold text-[#0f5132] tabular-nums">
+                  {topics.length} <span class="text-xs font-semibold text-slate-500">ด้าน</span>
+                </p>
+              </div>
+              <div class="p-4 text-center">
+                <p class="text-[11px] font-semibold text-slate-500">เอกสารหลักฐานแนบ</p>
+                <p class="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
+                  {totalDocs} <span class="text-xs font-semibold text-slate-500">รายการ</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Catalog Content -->
+  <main class="flex-1 py-10 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto">
+      {dbUnavailable ? (
+        <div class="bg-white border border-red-200 border-l-4 border-l-red-600 rounded-lg p-6 shadow-xs" role="alert">
+          <div class="flex items-start gap-3">
+            <i class="fa-solid fa-database text-lg text-red-600 mt-0.5"></i>
+            <div>
+              <h2 class="font-bold text-base text-slate-900">ไม่สามารถเชื่อมต่อฐานข้อมูลได้ในขณะนี้</h2>
+              <p class="text-sm mt-1 text-slate-600">
+                กรุณาตรวจสอบการเชื่อมต่อฐานข้อมูลของระบบหรือติดต่อผู้ดูแลระบบ{settings.hospital_name}
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          <!-- Section Header + Quick Search -->
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6 pb-4 border-b border-slate-200">
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-[#0f5132]">สารบัญมาตรฐาน HS4</p>
+              <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
+                รายการเกณฑ์มาตรฐานแยกตามด้าน
+              </h2>
+            </div>
+
+            <div class="relative w-full md:w-80">
+              <label for="topic-search" class="sr-only">ค้นหาด้านมาตรฐาน</label>
+              <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input
+                id="topic-search"
+                type="search"
+                placeholder="ค้นหาด้านมาตรฐาน เช่น บริหารจัดการ, อาคาร..."
+                class="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+              />
+            </div>
+          </div>
+
+          {topics.length === 0 ? (
+            <div class="bg-white rounded-xl p-12 text-center border border-slate-200 text-slate-500">
+              <i class="fa-solid fa-folder-open text-3xl text-slate-400 mb-3"></i>
+              <p class="text-base font-semibold text-slate-700">ยังไม่มีข้อมูลหมวดหลักในระบบ</p>
+            </div>
+          ) : (
+            <>
+              <div id="topics-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {topics.map((topic) => {
+                  const docCount = topic.document_count ?? 0;
+                  return (
+                    <a
+                      href={withBase(`/topics/${topic.topic_id}`)}
+                      data-search={`ด้านที่ ${topic.topic_id} ${topic.topic}`.toLowerCase()}
+                      class="topic-card group bg-white rounded-lg border border-slate-200 hover:border-[#0f5132] transition-colors flex flex-col justify-between overflow-hidden shadow-xs hover:shadow-md"
+                    >
+                      <!-- Top Dossier Strip (Institutional Green + Gold Accent) -->
+                      <div class="px-5 py-3 bg-gradient-to-r from-[#0f5132] to-[#156942] group-hover:from-[#0a3622] group-hover:to-[#0f5132] border-b-2 border-[#b68d40] flex items-center justify-between gap-2 transition-colors">
+                        <span class="inline-flex items-center gap-2 text-xs font-bold text-white tracking-wide">
+                          <span class="inline-flex items-center justify-center w-6 h-6 rounded bg-white text-[#0f5132] text-xs font-extrabold tabular-nums">
+                            {topic.topic_id}
+                          </span>
+                          <span>มาตรฐานด้านที่ {topic.topic_id}</span>
+                        </span>
+                        <span
+                          class={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded border tabular-nums ${
+                            docCount > 0
+                              ? 'bg-white/15 text-white border-white/30'
+                              : 'bg-black/15 text-emerald-100/80 border-white/15'
+                          }`}
+                        >
+                          <i class="fa-solid fa-file-lines text-[10px]"></i>
+                          <span>{docCount} เอกสาร</span>
+                        </span>
+                      </div>
+
+                      <!-- Body -->
+                      <div class="p-5 flex-1">
+                        <h3 class="text-base font-bold text-slate-900 leading-relaxed group-hover:text-[#0f5132] transition-colors">
+                          {topic.topic}
+                        </h3>
+                      </div>
+
+                      <!-- Footer Action -->
+                      <div class="px-5 py-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-500 group-hover:text-[#0f5132] group-hover:bg-[#f4f9f6] transition-colors">
+                        <span>เปิดดูเกณฑ์และเอกสารหลักฐาน</span>
+                        <i class="fa-solid fa-arrow-right text-[11px] transition-transform group-hover:translate-x-0.5"></i>
+                      </div>
+                    </a>
+                  );
+                })}
+              </div>
+
+              <div id="topics-empty" class="hidden bg-white rounded-lg border border-slate-200 p-10 text-center text-slate-500 mt-4">
+                <i class="fa-solid fa-magnifying-glass text-2xl text-slate-300 mb-2"></i>
+                <p class="text-sm font-semibold text-slate-700">ไม่พบด้านมาตรฐานที่ตรงกับคำค้นหา</p>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  </main>
+
+  <script is:inline>
+    (function () {
+      const search = document.getElementById('topic-search');
+      const cards = document.querySelectorAll('.topic-card');
+      const empty = document.getElementById('topics-empty');
+      if (!search || !cards.length) return;
+
+      search.addEventListener('input', () => {
+        const q = search.value.trim().toLowerCase();
+        let visible = 0;
+        cards.forEach((card) => {
+          const text = card.getAttribute('data-search') || '';
+          const match = !q || text.includes(q);
+          card.classList.toggle('hidden', !match);
+          if (match) visible++;
+        });
+        if (empty) empty.classList.toggle('hidden', visible > 0);
+      });
+    })();
+  </script>
+</BaseLayout>

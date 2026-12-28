@@ -1,0 +1,267 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHero from '../../components/PageHero.astro';
+import { getVerifiedSession } from '../../lib/auth';
+import { listSections, listTopics } from '../../lib/repository';
+import { withBase } from '../../lib/url';
+
+const user = await getVerifiedSession(Astro.cookies);
+if (!user) return Astro.redirect(withBase('/login'));
+if (user.role !== 'admin') return Astro.redirect(withBase('/'));
+
+const [topics, sections] = await Promise.all([listTopics(), listSections()]);
+---
+
+<BaseLayout title="จัดการหมวดรอง | ระบบประเมินมาตรฐาน HS4" pageTitle="จัดการหมวดรอง">
+  <PageHero
+    eyebrow="การจัดการระบบ (ผู้ดูแลระบบ)"
+    title="จัดการหมวดรอง (Section)"
+    subtitle="จัดการรายการส่วนของเกณฑ์การประเมินภายใต้แต่ละหมวดหลัก"
+    icon="fa-folder-tree"
+    breadcrumbs={[
+      { label: 'หน้าหลัก', href: withBase('/') },
+      { label: 'จัดการหมวดรอง' },
+    ]}
+  />
+
+  <main class="flex-1 py-8 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto space-y-6">
+      <!-- Form Card -->
+      <section class="bg-white rounded-lg border border-slate-200 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-[#f8faf9] border-b border-slate-200">
+          <h2 id="form-title" class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-plus text-[#0f5132]"></i>
+            <span>เพิ่มหมวดรองใหม่</span>
+          </h2>
+        </div>
+
+        <form id="section-form" class="p-6 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+          <input type="hidden" id="edit-id" value="" />
+
+          <div class="md:col-span-5">
+            <label for="section-name" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              ชื่อหมวดรอง (Section) <span class="text-red-600">*</span>
+            </label>
+            <input
+              type="text"
+              id="section-name"
+              required
+              placeholder="กรอกชื่อหมวดรอง"
+              class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+            />
+          </div>
+
+          <div class="md:col-span-4">
+            <label for="topic-id" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              หมวดหลัก (Topic) <span class="text-red-600">*</span>
+            </label>
+            <select
+              id="topic-id"
+              required
+              class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+            >
+              <option value="">-- กรุณาเลือกหมวดหลัก --</option>
+              {topics.map((t) => (
+                <option value={t.topic_id}>ด้านที่ {t.topic_id}: {t.topic}</option>
+              ))}
+            </select>
+          </div>
+
+          <div class="md:col-span-3 flex gap-2">
+            <button
+              type="submit"
+              class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#0f5132] hover:bg-[#0a3622] text-white text-sm font-semibold rounded-md transition-colors cursor-pointer"
+            >
+              <i class="fa-solid fa-floppy-disk text-xs"></i>
+              <span>บันทึกข้อมูล</span>
+            </button>
+            <button
+              id="btn-cancel"
+              type="button"
+              class="hidden inline-flex items-center justify-center px-3.5 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-md transition-colors cursor-pointer"
+              title="ยกเลิก"
+            >
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Table Card -->
+      <section class="bg-white rounded-lg border border-slate-200 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-[#f8faf9] border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-list text-[#0f5132]"></i>
+            <span>รายการหมวดรองทั้งหมด (<span class="tabular-nums">{sections.length}</span> รายการ)</span>
+          </h2>
+          <div class="relative w-full sm:w-64">
+            <label for="search-input" class="sr-only">ค้นหาหมวดรอง</label>
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input
+              id="search-input"
+              type="search"
+              placeholder="ค้นหาหมวดรอง หรือ หมวดหลัก..."
+              class="w-full pl-8 pr-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#0f5132]"
+            />
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200">
+            <thead class="bg-slate-100 text-slate-600">
+              <tr>
+                <th class="py-3 px-5 text-left text-xs font-bold uppercase tracking-wider w-20">รหัส</th>
+                <th class="py-3 px-5 text-left text-xs font-bold uppercase tracking-wider">ชื่อหมวดรอง (Section)</th>
+                <th class="py-3 px-5 text-left text-xs font-bold uppercase tracking-wider">หมวดหลัก (Topic)</th>
+                <th class="py-3 px-5 text-center text-xs font-bold uppercase tracking-wider w-36">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-slate-200">
+              {sections.length === 0 ? (
+                <tr>
+                  <td colspan="4" class="py-10 text-center text-slate-500 text-sm">ยังไม่มีข้อมูลหมวดรอง</td>
+                </tr>
+              ) : (
+                sections.map((s) => (
+                  <tr
+                    class="section-row hover:bg-[#f8faf9] transition-colors"
+                    data-search={`${s.section} ${s.topic ?? ''}`.toLowerCase()}
+                  >
+                    <td class="py-3.5 px-5 text-sm font-bold text-slate-700 tabular-nums">{s.section_id}</td>
+                    <td class="py-3.5 px-5 text-sm font-medium text-slate-900">{s.section}</td>
+                    <td class="py-3.5 px-5 text-xs">
+                      <span class="inline-block px-2.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-semibold">
+                        {s.topic ?? 'ไม่ระบุ'}
+                      </span>
+                    </td>
+                    <td class="py-3.5 px-5 text-center">
+                      <div class="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          class="btn-edit w-8 h-8 inline-flex items-center justify-center bg-white border border-slate-300 text-slate-700 hover:border-[#0f5132] hover:text-[#0f5132] rounded transition-colors cursor-pointer"
+                          title="แก้ไข"
+                          data-id={s.section_id}
+                          data-name={s.section}
+                          data-topic={s.topic_id}
+                        >
+                          <i class="fa-solid fa-pen-to-square text-xs"></i>
+                        </button>
+                        <button
+                          type="button"
+                          class="btn-delete w-8 h-8 inline-flex items-center justify-center bg-white border border-red-200 text-red-600 hover:bg-red-600 hover:text-white rounded transition-colors cursor-pointer"
+                          title="ลบ"
+                          data-id={s.section_id}
+                        >
+                          <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script is:inline>
+    (function () {
+      const form = document.getElementById('section-form');
+      const editId = document.getElementById('edit-id');
+      const nameInput = document.getElementById('section-name');
+      const topicSelect = document.getElementById('topic-id');
+      const formTitle = document.getElementById('form-title');
+      const cancelBtn = document.getElementById('btn-cancel');
+      const searchInput = document.getElementById('search-input');
+
+      function setFormHeading(iconClass, text) {
+        formTitle.replaceChildren();
+        const ic = document.createElement('i');
+        ic.className = iconClass;
+        const sp = document.createElement('span');
+        sp.textContent = text;
+        formTitle.appendChild(ic);
+        formTitle.appendChild(sp);
+      }
+
+      function resetForm() {
+        editId.value = '';
+        nameInput.value = '';
+        topicSelect.value = '';
+        setFormHeading('fa-solid fa-plus text-[#0f5132]', 'เพิ่มหมวดรองใหม่');
+        cancelBtn.classList.add('hidden');
+      }
+
+      cancelBtn?.addEventListener('click', resetForm);
+
+      document.querySelectorAll('.btn-edit').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          editId.value = btn.getAttribute('data-id') || '';
+          nameInput.value = btn.getAttribute('data-name') || '';
+          topicSelect.value = btn.getAttribute('data-topic') || '';
+          setFormHeading('fa-solid fa-pen-to-square text-[#b68d40]', 'แก้ไขหมวดรอง รหัส ' + editId.value);
+          cancelBtn.classList.remove('hidden');
+          nameInput.focus();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = editId.value;
+        const section = nameInput.value.trim();
+        const topic_id = Number(topicSelect.value);
+        if (!section || !topic_id) return;
+
+        const url = window.hs4Url(id ? '/api/sections/' + id : '/api/sections');
+        const method = id ? 'PUT' : 'POST';
+
+        try {
+          const res = await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ section, topic_id }),
+          });
+          const json = await res.json();
+          if (!res.ok || !json.ok) {
+            window.hs4Toast?.(json.error || 'บันทึกไม่สำเร็จ', 'error');
+            return;
+          }
+          window.hs4Toast?.(id ? 'อัปเดตหมวดรองเรียบร้อยแล้ว' : 'เพิ่มหมวดรองเรียบร้อยแล้ว', 'success');
+          setTimeout(() => window.location.reload(), 450);
+        } catch {
+          window.hs4Toast?.('เกิดข้อผิดพลาดในการเชื่อมต่อ', 'error');
+        }
+      });
+
+      document.querySelectorAll('.btn-delete').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-id');
+          if (!id || !confirm('คุณแน่ใจหรือไม่ที่จะลบหมวดรองนี้?')) return;
+          try {
+            const res = await fetch(window.hs4Url('/api/sections/' + id), { method: 'DELETE' });
+            const json = await res.json();
+            if (!res.ok || !json.ok) {
+              window.hs4Toast?.(json.error || 'ลบไม่สำเร็จ', 'error');
+              return;
+            }
+            window.hs4Toast?.('ลบหมวดรองเรียบร้อยแล้ว', 'success');
+            setTimeout(() => window.location.reload(), 450);
+          } catch {
+            window.hs4Toast?.('เกิดข้อผิดพลาดในการเชื่อมต่อ', 'error');
+          }
+        });
+      });
+
+      searchInput?.addEventListener('input', () => {
+        const q = searchInput.value.trim().toLowerCase();
+        document.querySelectorAll('.section-row').forEach((row) => {
+          const text = row.getAttribute('data-search') || '';
+          row.classList.toggle('hidden', q !== '' && !text.includes(q));
+        });
+      });
+    })();
+  </script>
+</BaseLayout>

@@ -1,0 +1,127 @@
+---
+import '../styles/global.css';
+import Navbar from '../components/Navbar.astro';
+import Sidenav from '../components/Sidenav.astro';
+import Footer from '../components/Footer.astro';
+import { getVerifiedSession } from '../lib/auth';
+import { BASE_PATH, withBase } from '../lib/url';
+import { getInstitutionSettings } from '../lib/settings';
+
+interface Props {
+  title?: string;
+  pageTitle?: string;
+  hideChrome?: boolean;
+}
+
+const {
+  title,
+  pageTitle,
+  hideChrome = false,
+} = Astro.props;
+
+const user = hideChrome ? null : await getVerifiedSession(Astro.cookies);
+const currentPath = Astro.url.pathname;
+const showSidenav = !hideChrome && Boolean(user);
+const settings = await getInstitutionSettings();
+const resolvedTitle = title ?? `${settings.system_title} | ${settings.hospital_name}`;
+const resolvedPageTitle = pageTitle ?? settings.hospital_name;
+---
+
+<!DOCTYPE html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{resolvedTitle}</title>
+    <link rel="icon" type="image/x-icon" href={withBase('/favicon.ico')} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="min-h-screen bg-[#f4f6f5] text-slate-900 flex flex-col" data-base={BASE_PATH}>
+    {!hideChrome && (
+      <a
+        href="#main-content"
+        class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#0f5132] focus:text-white focus:rounded-md focus:text-sm focus:font-semibold"
+      >
+        ข้ามไปยังเนื้อหาหลัก
+      </a>
+    )}
+
+    {showSidenav && user && <Sidenav user={user} currentPath={currentPath} settings={settings} />}
+
+    <div class={`flex-1 flex flex-col min-w-0 ${showSidenav ? 'lg:pl-64' : ''}`}>
+      {!hideChrome && <Navbar pageTitle={resolvedPageTitle} user={user} currentPath={currentPath} settings={settings} />}
+
+      <div id="main-content" class="flex-1 flex flex-col">
+        <slot />
+      </div>
+
+      {!hideChrome && <Footer settings={settings} />}
+    </div>
+
+    <!-- Global Toast Container -->
+    <div
+      id="toast-container"
+      class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-[calc(100%-2.5rem)] pointer-events-none"
+      aria-live="polite"
+    ></div>
+
+    <script is:inline>
+      window.hs4Base = document.body.getAttribute('data-base') || '';
+      window.hs4Url = function (path) {
+        const p = path.startsWith('/') ? path : '/' + path;
+        return window.hs4Base ? window.hs4Base + p : p;
+      };
+
+      window.hs4Toast = function (message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+
+        const styles = {
+          success: {
+            bg: 'bg-white text-slate-900 border border-slate-200 border-l-4 border-l-[#0f5132]',
+            icon: 'fa-circle-check text-[#0f5132]',
+          },
+          error: {
+            bg: 'bg-white text-slate-900 border border-slate-200 border-l-4 border-l-red-600',
+            icon: 'fa-circle-exclamation text-red-600',
+          },
+          warning: {
+            bg: 'bg-white text-slate-900 border border-slate-200 border-l-4 border-l-amber-600',
+            icon: 'fa-triangle-exclamation text-amber-600',
+          },
+          info: {
+            bg: 'bg-white text-slate-900 border border-slate-200 border-l-4 border-l-slate-700',
+            icon: 'fa-circle-info text-slate-700',
+          },
+        };
+
+        const st = styles[type] || styles.info;
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg ${st.bg} animate-fade-in text-sm font-medium`;
+
+        const iconEl = document.createElement('i');
+        iconEl.className = `fa-solid ${st.icon} text-base shrink-0`;
+
+        const textEl = document.createElement('span');
+        textEl.className = 'flex-1 leading-snug';
+        textEl.textContent = String(message ?? '');
+
+        el.appendChild(iconEl);
+        el.appendChild(textEl);
+        container.appendChild(el);
+
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(4px)';
+          el.style.transition = 'all 0.2s ease';
+          setTimeout(() => el.remove(), 220);
+        }, 3200);
+      };
+    </script>
+  </body>
+</html>

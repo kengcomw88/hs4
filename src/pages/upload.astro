@@ -1,0 +1,268 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import { getVerifiedSession } from '../lib/auth';
+import { replaceYearPlaceholders } from '../lib/api';
+import { getSubSectionById } from '../lib/repository';
+import { withBase } from '../lib/url';
+
+const user = await getVerifiedSession(Astro.cookies);
+if (!user) {
+  return Astro.redirect(withBase('/login'));
+}
+
+const subsecId = Number(Astro.url.searchParams.get('subsec_id'));
+const topicId = Number(Astro.url.searchParams.get('topic_id'));
+const sectionId = Number(Astro.url.searchParams.get('section_id'));
+
+if (!subsecId || !topicId || !sectionId) {
+  return Astro.redirect(withBase('/'));
+}
+
+const subSection = await getSubSectionById(subsecId).catch(() => null);
+if (!subSection) {
+  return Astro.redirect(withBase('/'));
+}
+---
+
+<BaseLayout title="แนบเอกสารหลักฐาน | ระบบประเมินมาตรฐาน HS4" pageTitle="แนบเอกสารหลักฐาน">
+  <PageHero
+    eyebrow={`ด้านที่ ${topicId}`}
+    title="แนบเอกสารหลักฐาน"
+    subtitle={replaceYearPlaceholders(subSection.sub_section)}
+    icon="fa-paperclip"
+    breadcrumbs={[
+      { label: 'หน้าหลัก', href: withBase('/') },
+      { label: `ด้านที่ ${topicId}`, href: withBase(`/topics/${topicId}`) },
+      { label: 'แนบเอกสาร' },
+    ]}
+  />
+
+  <main class="flex-1 py-8 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-4xl mx-auto">
+      <div id="upload-alert" class="hidden border-l-4 p-4 mb-5 rounded-md text-sm font-semibold"></div>
+
+      <div class="bg-white rounded-lg border border-slate-200 shadow-xs overflow-hidden">
+        <!-- Requirements Bar -->
+        <div class="px-6 py-4 bg-[#f8faf9] border-b border-slate-200">
+          <h2 class="text-sm font-bold text-slate-800 mb-2 flex items-center gap-2">
+            <i class="fa-solid fa-circle-info text-[#0f5132]"></i>
+            <span>ข้อกำหนดในการแนบเอกสารหลักฐาน</span>
+          </h2>
+          <ul class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-slate-600">
+            <li class="flex items-center gap-1.5">
+              <i class="fa-solid fa-check text-[#0f5132]"></i>
+              <span>สูงสุด <strong>2 ไฟล์</strong> ต่อครั้ง</span>
+            </li>
+            <li class="flex items-center gap-1.5">
+              <i class="fa-solid fa-check text-[#0f5132]"></i>
+              <span>ขนาดไม่เกิน <strong>20 MB</strong> / ไฟล์</span>
+            </li>
+            <li class="flex items-center gap-1.5">
+              <i class="fa-solid fa-check text-[#0f5132]"></i>
+              <span>รองรับ PDF, Office, JPG, PNG</span>
+            </li>
+          </ul>
+        </div>
+
+        <form id="upload-form" class="p-6 space-y-6">
+          <input type="hidden" name="topic_id" value={topicId} />
+          <input type="hidden" name="section_id" value={sectionId} />
+          <input type="hidden" name="subsec_id" value={subsecId} />
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-2">
+                เอกสารฉบับที่ 1 <span class="text-red-600">*</span>
+              </label>
+              <div
+                class="dropzone border-2 border-dashed border-slate-300 rounded-lg p-7 text-center hover:border-[#0f5132] hover:bg-[#f4f9f6] transition-colors cursor-pointer"
+                data-target="file_1"
+              >
+                <i class="fa-solid fa-cloud-arrow-up text-3xl text-slate-400 mb-2.5"></i>
+                <p class="text-sm text-slate-700 font-semibold">คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวาง</p>
+                <p class="text-xs text-slate-400 mt-1">PDF, DOC, DOCX, XLS, XLSX, JPG, PNG</p>
+                <input
+                  type="file"
+                  id="file_1"
+                  name="file_1"
+                  class="hidden"
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+                />
+                <p id="filename_1" class="mt-3 text-xs text-[#0f5132] font-bold break-all"></p>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-2">
+                เอกสารฉบับที่ 2 <span class="text-xs font-normal text-slate-400">(ไม่บังคับ)</span>
+              </label>
+              <div
+                class="dropzone border-2 border-dashed border-slate-300 rounded-lg p-7 text-center hover:border-[#0f5132] hover:bg-[#f4f9f6] transition-colors cursor-pointer"
+                data-target="file_2"
+              >
+                <i class="fa-solid fa-cloud-arrow-up text-3xl text-slate-400 mb-2.5"></i>
+                <p class="text-sm text-slate-700 font-semibold">คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวาง</p>
+                <p class="text-xs text-slate-400 mt-1">PDF, DOC, DOCX, XLS, XLSX, JPG, PNG</p>
+                <input
+                  type="file"
+                  id="file_2"
+                  name="file_2"
+                  class="hidden"
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+                />
+                <p id="filename_2" class="mt-3 text-xs text-[#0f5132] font-bold break-all"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap justify-between items-center gap-3 pt-5 border-t border-slate-200">
+            <a
+              href={withBase(`/topics/${topicId}`)}
+              class="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm rounded-md transition-colors"
+            >
+              <i class="fa-solid fa-arrow-left text-xs"></i>
+              <span>ย้อนกลับ</span>
+            </a>
+            <button
+              id="btn-upload"
+              type="submit"
+              class="inline-flex items-center gap-2 px-6 py-2.5 bg-[#0f5132] hover:bg-[#0a3622] text-white font-semibold text-sm rounded-md transition-colors cursor-pointer"
+            >
+              <i class="fa-solid fa-paperclip text-xs"></i>
+              <span>บันทึกและอัปโหลดเอกสาร</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <script is:inline>
+    (function () {
+      const MAX_BYTES = 20 * 1024 * 1024;
+
+      function showAlert(type, lines) {
+        const alertBox = document.getElementById('upload-alert');
+        if (!alertBox) return;
+        alertBox.replaceChildren();
+
+        const isError = type === 'error';
+        alertBox.className = isError
+          ? 'bg-red-50 border border-red-200 border-l-4 border-l-red-600 text-red-800 p-4 mb-5 rounded-md text-sm font-semibold space-y-1'
+          : 'bg-[#e8f3ee] border border-[#0f5132]/30 border-l-4 border-l-[#0f5132] text-[#0a3622] p-4 mb-5 rounded-md text-sm font-semibold space-y-1';
+
+        lines.forEach((line, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-2';
+          if (idx === 0) {
+            const ic = document.createElement('i');
+            ic.className = isError ? 'fa-solid fa-circle-exclamation' : 'fa-solid fa-circle-check';
+            row.appendChild(ic);
+          }
+          const span = document.createElement('span');
+          span.textContent = String(line);
+          row.appendChild(span);
+          alertBox.appendChild(row);
+        });
+      }
+
+      function updateLabel(inputId) {
+        const input = document.getElementById(inputId);
+        const label = document.getElementById('filename_' + inputId.split('_')[1]);
+        if (!input || !label) return;
+        label.replaceChildren();
+        const file = input.files?.[0];
+        if (!file) return;
+
+        if (file.size > MAX_BYTES) {
+          const span = document.createElement('span');
+          span.className = 'text-red-600';
+          const ic = document.createElement('i');
+          ic.className = 'fa-solid fa-triangle-exclamation mr-1';
+          span.appendChild(ic);
+          span.appendChild(document.createTextNode('ไฟล์ใหญ่เกิน 20 MB'));
+          label.appendChild(span);
+          input.value = '';
+          return;
+        }
+
+        const mb = (file.size / (1024 * 1024)).toFixed(2);
+        const ic = document.createElement('i');
+        ic.className = 'fa-solid fa-circle-check mr-1';
+        label.appendChild(ic);
+        label.appendChild(document.createTextNode(`${file.name} (${mb} MB)`));
+      }
+
+      document.querySelectorAll('.dropzone').forEach((zone) => {
+        const targetId = zone.getAttribute('data-target');
+        const input = document.getElementById(targetId);
+
+        zone.addEventListener('click', () => input?.click());
+        input?.addEventListener('change', () => updateLabel(targetId));
+
+        zone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          zone.classList.add('border-[#0f5132]', 'bg-[#f4f9f6]');
+        });
+        zone.addEventListener('dragleave', () => {
+          zone.classList.remove('border-[#0f5132]', 'bg-[#f4f9f6]');
+        });
+        zone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          zone.classList.remove('border-[#0f5132]', 'bg-[#f4f9f6]');
+          if (e.dataTransfer?.files?.length && input) {
+            input.files = e.dataTransfer.files;
+            updateLabel(targetId);
+          }
+        });
+      });
+
+      const form = document.getElementById('upload-form');
+      const submitBtn = document.getElementById('btn-upload');
+
+      function setUploadBtn(loading) {
+        submitBtn.disabled = loading;
+        submitBtn.replaceChildren();
+        const ic = document.createElement('i');
+        ic.className = loading ? 'fa-solid fa-spinner fa-spin text-xs' : 'fa-solid fa-paperclip text-xs';
+        const sp = document.createElement('span');
+        sp.textContent = loading ? 'กำลังอัปโหลด...' : 'บันทึกและอัปโหลดเอกสาร';
+        submitBtn.appendChild(ic);
+        submitBtn.appendChild(sp);
+      }
+
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        document.getElementById('upload-alert')?.classList.add('hidden');
+
+        const fd = new FormData(form);
+        setUploadBtn(true);
+
+        try {
+          const res = await fetch(window.hs4Url('/api/documents'), {
+            method: 'POST',
+            body: fd,
+          });
+          const json = await res.json();
+
+          if (!res.ok || !json.ok) {
+            showAlert('error', [json.error || 'อัปโหลดไม่สำเร็จ']);
+          } else {
+            const count = json.data?.uploaded?.length ?? 0;
+            const warns = Array.isArray(json.data?.errors) ? json.data.errors : [];
+            showAlert('success', [`แนบเอกสารสำเร็จ ${count} ไฟล์`, ...warns]);
+            window.hs4Toast?.(`แนบเอกสารสำเร็จ ${count} ไฟล์`, 'success');
+            form.reset();
+            document.getElementById('filename_1')?.replaceChildren();
+            document.getElementById('filename_2')?.replaceChildren();
+          }
+        } catch {
+          showAlert('error', ['ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้']);
+        } finally {
+          setUploadBtn(false);
+        }
+      });
+    })();
+  </script>
+</BaseLayout>

@@ -1,0 +1,180 @@
+---
+import type { SessionUser } from '../lib/types';
+import type { InstitutionSettings } from '../lib/types';
+import { withBase } from '../lib/url';
+
+interface Props {
+  user: SessionUser;
+  currentPath: string;
+  settings: InstitutionSettings;
+}
+
+const { user, currentPath, settings } = Astro.props;
+const isAdmin = user.role === 'admin';
+
+interface NavGroup {
+  title: string;
+  items: { href: string; path: string; label: string; icon: string }[];
+}
+
+const groups: NavGroup[] = [
+  {
+    title: 'ภาพรวมระบบ',
+    items: [
+      { href: withBase('/'), path: '/', label: 'หน้าหลัก', icon: 'fa-house' },
+    ],
+  },
+  ...(isAdmin
+    ? [
+        {
+          title: 'จัดการเกณฑ์มาตรฐาน',
+          items: [
+            { href: withBase('/admin/topics'), path: '/admin/topics', label: 'จัดการหมวดหลัก', icon: 'fa-layer-group' },
+            { href: withBase('/admin/sections'), path: '/admin/sections', label: 'จัดการหมวดรอง', icon: 'fa-folder-tree' },
+            { href: withBase('/admin/sub-sections'), path: '/admin/sub-sections', label: 'จัดการเกณฑ์การประเมิน', icon: 'fa-list-check' },
+          ],
+        },
+        {
+          title: 'ตั้งค่าระบบ',
+          items: [
+            { href: withBase('/admin/settings'), path: '/admin/settings', label: 'ข้อมูลโรงพยาบาล', icon: 'fa-building-gear' },
+          ],
+        },
+      ]
+    : []),
+  {
+    title: 'บัญชีและผู้ใช้งาน',
+    items: [
+      ...(isAdmin
+        ? [{ href: withBase('/admin/users'), path: '/admin/users', label: 'จัดการผู้ใช้งาน', icon: 'fa-users-gear' }]
+        : []),
+      { href: withBase('/profile'), path: '/profile', label: 'โปรไฟล์ของฉัน', icon: 'fa-id-card' },
+    ],
+  },
+];
+
+const homeHref = withBase('/');
+const normalizedCurrent = currentPath.replace(/\/+$/, '') || '/';
+const normalizedHome = homeHref.replace(/\/+$/, '') || '/';
+
+const isActive = (href: string, path: string) => {
+  const normHref = href.replace(/\/+$/, '') || '/';
+  return path === '/' ? normalizedCurrent === normalizedHome : normalizedCurrent.startsWith(normHref);
+};
+---
+
+<!-- Mobile Backdrop -->
+<div
+  id="sidenav-backdrop"
+  class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-40 hidden lg:hidden"
+  aria-hidden="true"
+></div>
+
+<!-- Fixed Left Sidenav -->
+<aside
+  id="app-sidenav"
+  aria-label="เมนูหลักด้านข้าง"
+  class="fixed inset-y-0 left-0 z-50 w-64 bg-[#0a3622] text-emerald-50 border-r border-[#072818] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out"
+>
+  <!-- Top Gold Accent -->
+  <div class="h-1 bg-[#b68d40] shrink-0"></div>
+
+  <!-- Brand Header -->
+  <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+    <a href={homeHref} class="flex items-center gap-3 min-w-0 group">
+      <div class="w-10 h-10 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 shadow-xs">
+        <img
+          src={withBase('/images/kch_logo.png')}
+          alt={settings.hospital_name}
+          class="w-full h-full object-contain"
+        />
+      </div>
+      <div class="min-w-0">
+        <p class="text-sm font-extrabold text-white leading-tight truncate">มาตรฐาน HS4</p>
+        <p class="text-[11px] text-emerald-200/80 leading-tight truncate mt-0.5">{settings.hospital_name}</p>
+      </div>
+    </a>
+
+    <button
+      id="btn-sidenav-close"
+      type="button"
+      aria-label="ปิดเมนูด้านข้าง"
+      class="lg:hidden w-8 h-8 rounded-md text-emerald-100 hover:bg-white/10 flex items-center justify-center cursor-pointer"
+    >
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+  </div>
+
+  <!-- Scrollable Menu Groups -->
+  <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+    {groups.map((group) => (
+      <div>
+        <p class="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-[#d4b06a]/90">
+          {group.title}
+        </p>
+        <ul class="space-y-1">
+          {group.items.map((item) => {
+            const active = isActive(item.href, item.path);
+            return (
+              <li>
+                <a
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  class={`flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors min-h-[42px] ${
+                    active
+                      ? 'bg-white/14 text-white font-bold border-l-[3px] border-[#d4b06a] pl-[9px]'
+                      : 'text-emerald-100/85 hover:bg-white/8 hover:text-white font-medium'
+                  }`}
+                >
+                  <i
+                    class={`fa-solid ${item.icon} w-4 text-center text-xs ${
+                      active ? 'text-[#e5c782]' : 'text-emerald-300/70'
+                    }`}
+                  />
+                  <span class="truncate">{item.label}</span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    ))}
+  </nav>
+
+  <!-- Sidenav Footer -->
+  <div class="px-4 py-3 border-t border-white/10 bg-[#082b1b] shrink-0 text-center">
+    <p class="text-[11px] text-emerald-200/70 font-medium">HS4 &bull; {settings.hospital_name}</p>
+  </div>
+</aside>
+
+<script is:inline>
+  (function () {
+    const sidenav = document.getElementById('app-sidenav');
+    const backdrop = document.getElementById('sidenav-backdrop');
+    const closeBtn = document.getElementById('btn-sidenav-close');
+    const openBtn = document.getElementById('btn-sidenav-open');
+
+    function openSidenav() {
+      sidenav?.classList.remove('-translate-x-full');
+      backdrop?.classList.remove('hidden');
+      openBtn?.setAttribute('aria-expanded', 'true');
+    }
+
+    function closeSidenav() {
+      sidenav?.classList.add('-translate-x-full');
+      backdrop?.classList.add('hidden');
+      openBtn?.setAttribute('aria-expanded', 'false');
+    }
+
+    openBtn?.addEventListener('click', openSidenav);
+    closeBtn?.addEventListener('click', closeSidenav);
+    backdrop?.addEventListener('click', closeSidenav);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && backdrop && !backdrop.classList.contains('hidden')) {
+        closeSidenav();
+        openBtn?.focus();
+      }
+    });
+  })();
+</script>

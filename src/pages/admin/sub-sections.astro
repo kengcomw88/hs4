@@ -1,0 +1,324 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHero from '../../components/PageHero.astro';
+import { getVerifiedSession } from '../../lib/auth';
+import { replaceYearPlaceholders } from '../../lib/api';
+import { listSections, listSubSections, listTopics } from '../../lib/repository';
+import { withBase } from '../../lib/url';
+
+const user = await getVerifiedSession(Astro.cookies);
+if (!user) return Astro.redirect(withBase('/login'));
+if (user.role !== 'admin') return Astro.redirect(withBase('/'));
+
+const [topics, sections, subSections] = await Promise.all([
+  listTopics(),
+  listSections(),
+  listSubSections(),
+]);
+---
+
+<BaseLayout title="จัดการเกณฑ์การประเมิน | ระบบประเมินมาตรฐาน HS4" pageTitle="จัดการเกณฑ์การประเมิน">
+  <PageHero
+    eyebrow="การจัดการระบบ (ผู้ดูแลระบบ)"
+    title="จัดการเกณฑ์การประเมิน"
+    subtitle="จัดการรายการเกณฑ์การประเมินรายย่อย (Sub-Section) รองรับตัวแปรปี [[year]] และ [[yearold]]"
+    icon="fa-list-check"
+    breadcrumbs={[
+      { label: 'หน้าหลัก', href: withBase('/') },
+      { label: 'จัดการเกณฑ์การประเมิน' },
+    ]}
+  />
+
+  <main class="flex-1 py-8 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto space-y-6">
+      <!-- Form Card -->
+      <section class="bg-white rounded-lg border border-slate-200 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-[#f8faf9] border-b border-slate-200">
+          <h2 id="form-title" class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-plus text-[#0f5132]"></i>
+            <span>เพิ่มเกณฑ์การประเมินใหม่</span>
+          </h2>
+        </div>
+
+        <form id="sub-form" class="p-6 space-y-4">
+          <input type="hidden" id="edit-id" value="" />
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label for="topic-id" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                หมวดหลัก (Topic) <span class="text-red-600">*</span>
+              </label>
+              <select
+                id="topic-id"
+                required
+                class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+              >
+                <option value="">-- เลือกหมวดหลัก --</option>
+                {topics.map((t) => (
+                  <option value={t.topic_id}>ด้านที่ {t.topic_id}: {t.topic}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label for="section-id" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                หมวดรอง (Section) <span class="text-red-600">*</span>
+              </label>
+              <select
+                id="section-id"
+                required
+                class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+              >
+                <option value="">-- เลือกหมวดรอง --</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="sub-name" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              ชื่อเกณฑ์การประเมิน (Sub-Section) <span class="text-red-600">*</span>
+            </label>
+            <input
+              type="text"
+              id="sub-name"
+              required
+              placeholder="กรอกเกณฑ์การประเมิน (รองรับ [[year]] และ [[yearold]])"
+              class="w-full border border-slate-300 rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0f5132] focus:ring-2 focus:ring-[#0f5132]/15"
+            />
+          </div>
+
+          <div class="flex gap-2.5 pt-2">
+            <button
+              type="submit"
+              class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0f5132] hover:bg-[#0a3622] text-white text-sm font-semibold rounded-md transition-colors cursor-pointer"
+            >
+              <i class="fa-solid fa-floppy-disk text-xs"></i>
+              <span>บันทึกข้อมูล</span>
+            </button>
+            <button
+              id="btn-cancel"
+              type="button"
+              class="hidden inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-md transition-colors cursor-pointer"
+            >
+              <i class="fa-solid fa-xmark text-xs"></i>
+              <span>ยกเลิก</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Table Card -->
+      <section class="bg-white rounded-lg border border-slate-200 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-[#f8faf9] border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-list text-[#0f5132]"></i>
+            <span>รายการเกณฑ์การประเมินทั้งหมด (<span class="tabular-nums">{subSections.length}</span> รายการ)</span>
+          </h2>
+          <div class="relative w-full sm:w-72">
+            <label for="search-input" class="sr-only">ค้นหาเกณฑ์การประเมิน</label>
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input
+              id="search-input"
+              type="search"
+              placeholder="ค้นหาเกณฑ์การประเมิน..."
+              class="w-full pl-8 pr-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#0f5132]"
+            />
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200">
+            <thead class="bg-slate-100 text-slate-600">
+              <tr>
+                <th class="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider w-16">รหัส</th>
+                <th class="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider">เกณฑ์การประเมิน</th>
+                <th class="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider">หมวดรอง</th>
+                <th class="py-3 px-4 text-left text-xs font-bold uppercase tracking-wider">หมวดหลัก</th>
+                <th class="py-3 px-4 text-center text-xs font-bold uppercase tracking-wider w-28">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-slate-200">
+              {subSections.length === 0 ? (
+                <tr>
+                  <td colspan="5" class="py-10 text-center text-slate-500 text-sm">ยังไม่มีข้อมูลเกณฑ์การประเมิน</td>
+                </tr>
+              ) : (
+                subSections.map((ss) => (
+                  <tr
+                    class="sub-row hover:bg-[#f8faf9] transition-colors"
+                    data-search={`${ss.sub_section} ${ss.section ?? ''} ${ss.topic ?? ''}`.toLowerCase()}
+                  >
+                    <td class="py-3.5 px-4 text-sm font-bold text-slate-700 tabular-nums">{ss.subsec_id}</td>
+                    <td class="py-3.5 px-4 text-sm text-slate-900 leading-relaxed">
+                      {replaceYearPlaceholders(ss.sub_section)}
+                    </td>
+                    <td class="py-3.5 px-4 text-xs">
+                      <span class="inline-block bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded font-semibold">
+                        {ss.section ?? '-'}
+                      </span>
+                    </td>
+                    <td class="py-3.5 px-4 text-xs">
+                      <span class="inline-block bg-[#e8f3ee] text-[#0f5132] border border-[#0f5132]/15 px-2.5 py-0.5 rounded font-semibold">
+                        {ss.topic ?? '-'}
+                      </span>
+                    </td>
+                    <td class="py-3.5 px-4 text-center">
+                      <div class="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          class="btn-edit w-8 h-8 inline-flex items-center justify-center bg-white border border-slate-300 text-slate-700 hover:border-[#0f5132] hover:text-[#0f5132] rounded transition-colors cursor-pointer"
+                          title="แก้ไข"
+                          data-id={ss.subsec_id}
+                          data-name={ss.sub_section}
+                          data-topic={ss.topic_id}
+                          data-section={ss.section_id}
+                        >
+                          <i class="fa-solid fa-pen-to-square text-xs"></i>
+                        </button>
+                        <button
+                          type="button"
+                          class="btn-delete w-8 h-8 inline-flex items-center justify-center bg-white border border-red-200 text-red-600 hover:bg-red-600 hover:text-white rounded transition-colors cursor-pointer"
+                          title="ลบ"
+                          data-id={ss.subsec_id}
+                        >
+                          <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script is:inline define:vars={{ sections }}>
+    (function () {
+      const form = document.getElementById('sub-form');
+      const editId = document.getElementById('edit-id');
+      const topicSelect = document.getElementById('topic-id');
+      const sectionSelect = document.getElementById('section-id');
+      const nameInput = document.getElementById('sub-name');
+      const formTitle = document.getElementById('form-title');
+      const cancelBtn = document.getElementById('btn-cancel');
+      const searchInput = document.getElementById('search-input');
+
+      function setFormHeading(iconClass, text) {
+        formTitle.replaceChildren();
+        const ic = document.createElement('i');
+        ic.className = iconClass;
+        const sp = document.createElement('span');
+        sp.textContent = text;
+        formTitle.appendChild(ic);
+        formTitle.appendChild(sp);
+      }
+
+      function populateSections(topicId, selectedSectionId = '') {
+        sectionSelect.replaceChildren();
+        const def = document.createElement('option');
+        def.value = '';
+        def.textContent = '-- เลือกหมวดรอง --';
+        sectionSelect.appendChild(def);
+        if (!topicId) return;
+        const filtered = sections.filter((s) => String(s.topic_id) === String(topicId));
+        filtered.forEach((s) => {
+          const opt = document.createElement('option');
+          opt.value = s.section_id;
+          opt.textContent = s.section;
+          if (String(s.section_id) === String(selectedSectionId)) opt.selected = true;
+          sectionSelect.appendChild(opt);
+        });
+      }
+
+      topicSelect?.addEventListener('change', () => populateSections(topicSelect.value));
+
+      function resetForm() {
+        editId.value = '';
+        topicSelect.value = '';
+        populateSections('');
+        nameInput.value = '';
+        setFormHeading('fa-solid fa-plus text-[#0f5132]', 'เพิ่มเกณฑ์การประเมินใหม่');
+        cancelBtn.classList.add('hidden');
+      }
+
+      cancelBtn?.addEventListener('click', resetForm);
+
+      document.querySelectorAll('.btn-edit').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-id') || '';
+          const topic = btn.getAttribute('data-topic') || '';
+          const sec = btn.getAttribute('data-section') || '';
+          const name = btn.getAttribute('data-name') || '';
+
+          editId.value = id;
+          topicSelect.value = topic;
+          populateSections(topic, sec);
+          nameInput.value = name;
+          setFormHeading('fa-solid fa-pen-to-square text-[#b68d40]', 'แก้ไขเกณฑ์การประเมิน รหัส ' + id);
+          cancelBtn.classList.remove('hidden');
+          nameInput.focus();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = editId.value;
+        const payload = {
+          topic_id: Number(topicSelect.value),
+          section_id: Number(sectionSelect.value),
+          sub_section: nameInput.value.trim(),
+        };
+        if (!payload.topic_id || !payload.section_id || !payload.sub_section) return;
+
+        const url = window.hs4Url(id ? '/api/sub-sections/' + id : '/api/sub-sections');
+        const method = id ? 'PUT' : 'POST';
+
+        try {
+          const res = await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const json = await res.json();
+          if (!res.ok || !json.ok) {
+            window.hs4Toast?.(json.error || 'บันทึกไม่สำเร็จ', 'error');
+            return;
+          }
+          window.hs4Toast?.(id ? 'อัปเดตเกณฑ์การประเมินเรียบร้อยแล้ว' : 'เพิ่มเกณฑ์การประเมินเรียบร้อยแล้ว', 'success');
+          setTimeout(() => window.location.reload(), 450);
+        } catch {
+          window.hs4Toast?.('เกิดข้อผิดพลาดในการเชื่อมต่อ', 'error');
+        }
+      });
+
+      document.querySelectorAll('.btn-delete').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-id');
+          if (!id || !confirm('ยืนยันการลบเกณฑ์การประเมินนี้?')) return;
+          try {
+            const res = await fetch(window.hs4Url('/api/sub-sections/' + id), { method: 'DELETE' });
+            const json = await res.json();
+            if (!res.ok || !json.ok) {
+              window.hs4Toast?.(json.error || 'ลบไม่สำเร็จ', 'error');
+              return;
+            }
+            window.hs4Toast?.('ลบข้อมูลเรียบร้อยแล้ว', 'success');
+            setTimeout(() => window.location.reload(), 450);
+          } catch {
+            window.hs4Toast?.('เกิดข้อผิดพลาดในการเชื่อมต่อ', 'error');
+          }
+        });
+      });
+
+      searchInput?.addEventListener('input', () => {
+        const q = searchInput.value.trim().toLowerCase();
+        document.querySelectorAll('.sub-row').forEach((row) => {
+          const text = row.getAttribute('data-search') || '';
+          row.classList.toggle('hidden', q !== '' && !text.includes(q));
+        });
+      });
+    })();
+  </script>
+</BaseLayout>
